@@ -1,0 +1,1 @@
+# DramaChain_Bench_for_Short_Drama_Generation
