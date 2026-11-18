@@ -1,0 +1,7 @@
+httpx>=0.27
+requests
+numpy
+opencv-python-headless
+Pillow
+json_repair
+aiosqlite

@@ -1,0 +1,28 @@
+# Wan 3.0 via Alibaba Cloud Model Studio / DashScope
+# (https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference)
+# Wan 3.0 is a public preview: apply for access in the Model Studio console before use.
+# base_url defaults to the China (Beijing) endpoint. International users set it to their
+# region's DashScope endpoint (e.g. https://dashscope-intl.aliyuncs.com for Singapore) or to
+# their workspace endpoint (https://{WorkspaceId}.{region}.maas.aliyuncs.com); the API key
+# must belong to the same region.
+class_path: dramachain_agent.tools.VideoGeneratorWanDashScopeAPI
+candidate_count: 1
+flf2v_supported: true
+max_reference_images: 10
+supported_durations: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+inference_params:
+  duration: 5
+  ratio: 'adaptive'
+  resolution: '720P'
+  generate_audio: true
+  watermark: false
+init_args:
+  model: wan3.0-video
+  base_url: https://dashscope.aliyuncs.com
+  api_key_env: DASHSCOPE_API_KEY
+  api_timeout: 3600
+  poll_interval: 15.0
+  max_concurrent_requests: 4
+  max_retries: 10
+max_requests_per_minute: 120
+max_requests_per_day: 10000

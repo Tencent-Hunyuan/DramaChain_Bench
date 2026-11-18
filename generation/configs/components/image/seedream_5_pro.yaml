@@ -1,0 +1,18 @@
+# Seedream 5.0 Pro via Volcengine Ark (https://www.volcengine.com/docs/82379/1541523)
+# base_url is the host only (no /api/v3); the client appends /api/v3/images/generations.
+class_path: dramachain_agent.tools.ImageGeneratorSeedreamArkAPI
+candidate_count: 1
+inference_params:
+  size: 2K
+  output_format: png
+  response_format: url
+  watermark: false
+init_args:
+  model: doubao-seedream-5-0-pro-260628
+  base_url: https://ark.cn-beijing.volces.com
+  api_key_env: ARK_API_KEY
+  api_timeout: 400
+  max_concurrent_requests: 6
+  max_retries: 10
+max_requests_per_minute: 60
+max_requests_per_day: 10000

@@ -1,0 +1,14 @@
+# GPT-5.5 via the OpenAI API
+# (https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.5)
+class_path: dramachain_agent.tools.LLMVLMGenerator
+init_args:
+  provider: openai
+  model: gpt-5.5
+  api_key_env: OPENAI_API_KEY
+  supports_temperature: false
+  max_tokens_param: max_completion_tokens
+  extra_body:
+    reasoning_effort: high
+  api_timeout: 1800
+max_requests_per_minute: 60
+max_requests_per_day: 10000

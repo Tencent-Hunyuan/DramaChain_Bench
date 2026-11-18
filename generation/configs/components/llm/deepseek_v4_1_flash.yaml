@@ -1,0 +1,11 @@
+# DeepSeek-V4.1-Flash via the DeepSeek API (OpenAI-compatible)
+# (https://api-docs.deepseek.com/quick_start/pricing)
+class_path: dramachain_agent.tools.LLMVLMGenerator
+init_args:
+  provider: openai
+  model: deepseek-flash
+  base_url: https://api.deepseek.com
+  api_key_env: DEEPSEEK_API_KEY
+  api_timeout: 1800
+max_requests_per_minute: 60
+max_requests_per_day: 10000

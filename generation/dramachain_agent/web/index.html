@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DramaChain Agent</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>">
+<link rel="stylesheet" href="/web/css/styles.css?v=264">
+</head>
+<body>
+
+<header>
+  <div class="logo">DramaChain Agent<span></span>&nbsp;任务管理</div>
+  <nav>
+    <button class="nav-btn active" data-view="tasks" onclick="showView('tasks')">📋 任务列表</button>
+    <button class="nav-btn" data-view="favorites" onclick="showView('favorites')">⭐ 收藏任务</button>
+    <button class="nav-btn" data-view="archived" onclick="showView('archived')">🗄️ 归档任务</button>
+    <button class="nav-btn" data-view="groups" onclick="showView('groups')">🗂️ 分组管理</button>
+    <button class="nav-btn" data-view="new" onclick="showView('new')">➕ 新建任务</button>
+    <button class="nav-btn" data-view="concat" onclick="showView('concat')">🎞️ 拼接多集</button>
+    <button class="nav-btn nav-btn-template" onclick="openTemplateDialog()">🚀 新手快速模板</button>
+    <button class="nav-btn nav-btn-help" onclick="openTutorial()">📖 配置教程</button>
+    <button class="nav-btn nav-btn-intro" data-view="intro" onclick="showView('intro')">💡 DramaChain Agent 介绍（必读）</button>
+    <button class="nav-btn" onclick="doLogout()" title="退出登录">🚪 退出</button>
+  </nav>
+</header>
+
+<div id="view-only-banner" style="display:none;background:rgba(210,153,34,.12);border-bottom:1px solid rgba(210,153,34,.3);padding:8px 20px;font-size:13px;color:var(--yellow);text-align:center;font-weight:500">
+  当前为只读预览模式 — 仅可查看，无法执行修改操作
+</div>
+
+<main>
+  <!-- ====== 任务列表 ====== -->
+  <section id="view-tasks" class="view active">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="font-size:20px;color:var(--text-0)">📋 任务列表</h2>
+      <button class="btn btn-primary" onclick="showView('new')">新建任务</button>
+    </div>
+    <!-- toolbar 单独一个容器，轮询刷新不重建它，避免中断搜索框的 IME 组合 -->
+    <div id="task-toolbar"></div>
+    <div id="task-list"></div>
+  </section>
+
+  <!-- ====== 收藏任务 ====== -->
+  <section id="view-favorites" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="font-size:20px;color:var(--text-0)">⭐ 收藏任务</h2>
+    </div>
+    <div id="favorites-list"></div>
+  </section>
+
+  <!-- ====== 归档任务 ====== -->
+  <section id="view-archived" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="font-size:20px;color:var(--text-0)">🗄️ 归档任务</h2>
+    </div>
+    <div id="archived-list"></div>
+  </section>
+
+  <!-- ====== 分组管理 ====== -->
+  <section id="view-groups" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="font-size:20px;color:var(--text-0)">🗂️ 分组管理</h2>
+      <button class="btn btn-sm" onclick="loadGroupsIndex()">刷新</button>
+    </div>
+    <div style="font-size:13px;color:var(--text-2);margin-bottom:12px;line-height:1.6">
+      在任务列表勾选多个任务后点击「批量分组」可为它们指派分组。分组只是任务列表的组织方式，归档/软删除后分组归属会被保留；恢复后自动回到原组。
+    </div>
+    <div id="groups-index"></div>
+  </section>
+
+  <!-- ====== 新建任务 ====== -->
+  <section id="view-new" class="view">
+    <div class="back-link" onclick="showView('tasks')">&larr; 返回任务列表</div>
+    <h2 style="font-size:20px;color:var(--text-0);margin-bottom:16px">➕ 新建任务
+      <button type="button" class="btn-tutorial" onclick="openTutorial()">📖 任务配置教程</button>
+    </h2>
+    <form id="task-form" onsubmit="submitTask(event)">
+
+      <div class="form-section">
+        <div class="form-section-title">基本信息</div>
+        <div class="form-row">
+          <div class="form-group" id="f-name-group">
+            <label>任务名称 * <span id="f-name-hint" style="color:var(--red);font-size:12px;font-weight:400">请修改为你自己的任务名称</span></label>
+            <input type="text" id="f-name" required placeholder="如：demo_batch">
+          </div>
+          <div class="form-group">
+            <label>Pipeline 类型</label>
+            <select id="f-pipeline" onchange="onPipelineTypeChange()">
+              <option value="shared">共享阶段批量执行（推荐）</option>
+              <option value="regular">常规笛卡尔积批量执行</option>
+              <option value="custom">自定义子任务模式（实验对比）</option>
+            </select>
+            <div id="pipeline-hint" style="font-size:12px;color:var(--text-2);margin-top:4px">
+              共享模式：单选组件=固定（只执行一次），多选=可变（分叉执行）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section" id="section-models">
+        <div class="form-section-title">模型组件</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>LLM 组件</label>
+            <div class="checkbox-grid" id="ck-llm"></div>
+          </div>
+          <div class="form-group">
+            <label>Image 组件</label>
+            <div class="checkbox-grid" id="ck-image"></div>
+          </div>
+          <div class="form-group">
+            <label>Video 组件</label>
+            <div class="checkbox-grid" id="ck-video"></div>
+            <div id="video-model-warn" style="display:none;font-size:12px;color:var(--red);margin-top:4px;line-height:1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section" id="section-scripts">
+        <div class="form-section-title">示例剧本 <span style="color:var(--red);font-size:12px;font-weight:400">剧本内容如果包含敏感内容容易导致接口调用失败</span>
+          <button type="button" class="btn btn-sm" style="margin-left:12px;font-size:11px;padding:2px 8px;vertical-align:middle" onclick="document.getElementById('script-format-guide').style.display=document.getElementById('script-format-guide').style.display==='none'?'':'none'">📝 剧本格式指引</button>
+        </div>
+        <div id="script-format-guide" style="display:none;background:var(--bg-1);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:12px;font-size:13px;line-height:1.7;color:var(--text-1)">
+          <div style="font-weight:600;font-size:14px;margin-bottom:8px;color:var(--text-0)">剧本格式建议（按生成方式）</div>
+          <div style="margin-bottom:8px">所有方式都建议剧本包含两部分：<b>① 角色小传</b>（放开头，列出主要角色的姓名、视觉年龄、外貌特征等可视化描述，帮助 AI 准确生成角色形象）；<b>② 剧本对白内容</b>（场景描述用 △ 标记、场景头标地点/时间/内外景、角色台词前标角色名）。</div>
+
+          <div style="margin:10px 0 4px;font-weight:600;color:var(--text-0)">📄 单集生成（手动选择 / 全部选择 / 随机选择）</div>
+          <div style="margin-bottom:6px">每个剧本 = <b>一集</b>内容。在剧本开头写角色小传 + 该集对白正文即可（见下方示例）。避免单个剧本过长导致分镜过多、生成质量下降。</div>
+          <div style="margin-bottom:6px"><b>场景设计（可选但推荐）</b>：场景信息默认来自剧本里的「场景头（地点/时间/内外景）+ △ 环境描写」，无需单独字段。也可像角色小传一样在开头补一段场景设计（布局/陈设/光线/色调）——使用<b>高级范式（宫格 / 多参考 / 智能参考）</b>时系统会据此抽取并生成<b>场景参考图</b>，写清楚能显著提升场景一致性；标准范式下它作为分镜上下文同样有帮助。</div>
+
+          <div style="margin:10px 0 4px;font-weight:600;color:var(--text-0)">📺 多集连续生成</div>
+          <div style="margin-bottom:6px">先把<b>每一集各存为一个剧本</b>，归入<b>同一分组（归档）</b>并标好「第 1 集、第 2 集…」，再选「多集连续生成」按分组整组生成。</div>
+          <div style="margin-bottom:6px">第 1 集会建立全部出场人物/场景；后续集<b>自动继承</b>前面集已生成的人物与场景，无需重复贴小传。<b>本集新出现</b>的人物/场景，请在该集剧本开头补上其小传/场景描述；<b>沿用角色若本集外貌有显著变化</b>（换装/换发型/年龄跨度等），在该集剧本里写明，会触发肖像按变化重生成。</div>
+
+          <div style="margin:10px 0 4px;font-weight:600;color:var(--text-0)">🎬 短剧生成（上传整本 + 集数 n）</div>
+          <div style="margin-bottom:6px">无需手动分集：上传一篇<b>完整故事/小说（.docx）</b>并填集数 n，系统会用 LLM 自动拆解出<b>全局人物小传、全局场景设计、前 n 集分集剧本</b>（忠实切分、不新增剧情），并把人物/场景作为全局资产统一指导各集生成。</div>
+          <div style="margin-bottom:8px">docx 只需是连贯的完整故事正文即可；若正文里已含角色外貌描写，拆解会更准确。相同文档+相同集数若已拆分过将直接复用、不重复拆分。</div>
+
+          <details style="margin-top:6px">
+            <summary style="cursor:pointer;color:var(--blue);font-weight:500;font-size:13px">查看单集剧本示例：「雨夜便利店」</summary>
+            <pre style="margin-top:8px;padding:12px;background:var(--bg-2);border-radius:6px;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow-y:auto;color:var(--text-1)">角色：林夏，二十多岁，便利店夜班店员，短发，深蓝色围裙，神情清醒却带着困意。陈叔，五十出头，外卖骑手，反光雨衣，头盔夹在腋下，说话快、手总在擦雨水。
+
+场景一　便利店门口　夜　外
+暴雨砸在招牌上，霓虹「24H」在积水里碎成红绿两块。林夏撑着门，把一块防滑垫踢到台阶上。一辆电动车急刹，水花溅到她裤脚。
+林夏：门口滑，车停棚子底下。
+陈叔摘头盔，喘着气：还营业？就差这单了。
+林夏侧身让他进：营业。先把雨衣抖一抖，别把地拖成河。</pre>
+            <div style="margin-top:6px;font-size:12px;color:var(--text-2)">格式要点：开头是角色小传（姓名、年龄、特征），接着是出场人物清单，然后是场景编号 + 对白内容。</div>
+          </details>
+        </div>
+        <!-- 顶层：生成方式三选一 -->
+        <div class="radio-group" style="align-items:center;gap:14px;flex-wrap:wrap">
+          <span style="font-size:13px;color:var(--text-2);font-weight:600">生成方式：</span>
+          <label class="radio-item"><input type="radio" name="gen-category" value="single" checked onchange="onGenCategoryChange()"> 单集生成</label>
+          <label class="radio-item"><input type="radio" name="gen-category" value="series" onchange="onGenCategoryChange()"> 多集连续生成</label>
+          <label class="radio-item"><input type="radio" name="gen-category" value="short_drama" onchange="onGenCategoryChange()"> 短剧生成</label>
+        </div>
+
+        <!-- 剧本库管理：与「生成方式」并列；单集 / 多集共用（短剧自动建库时隐藏） -->
+        <div id="script-lib-actions" class="radio-group" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <span style="font-size:13px;color:var(--text-2);font-weight:600">剧本库管理：</span>
+          <button type="button" class="btn btn-sm" data-tip="手动输入剧本内容添加到列表" onclick="toggleAddForm()">+ 手动添加脚本</button>
+          <button type="button" class="btn btn-sm" data-tip="从 JSON 文件批量导入剧本列表" onclick="triggerImport()">&#8593; 导入 JSON</button>
+          <button type="button" class="btn btn-sm" data-tip="把勾选的剧本批量移入分组（可自动编号集数）" onclick="openArchiveOrganizer()">分组整理</button>
+          <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
+        </div>
+        <datalist id="archive-options"></datalist>
+
+        <!-- 系列/短剧由顶层「生成方式」驱动，这里隐藏占位以保留 script-mode 取值供下游读取 -->
+        <span id="script-mode-hidden" style="display:none">
+          <input type="radio" name="script-mode" value="series">
+          <input type="radio" name="script-mode" value="short_drama">
+        </span>
+
+        <div id="series-archive-area" style="display:none;background:var(--bg-1);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:12px">
+          <div style="font-weight:600;margin-bottom:8px">多集连续生成 — 选择归档</div>
+          <div style="font-size:12px;color:var(--text-2);margin-bottom:10px;line-height:1.6">
+            选一个归档，其下剧本按「第 x 集」升序作为各集。第 1 集独立生成；第 x 集自动继承第 1..x-1 集的人物/元素（直接采纳 LLM 推荐）并生成前情提要。
+            模型可多选：<b>执行方式由上方「Pipeline 类型」决定</b> —— 共享阶段（按 LLM×Image 分组，组内多视频模型共享前置只跑一遍）或笛卡尔积（每个组合各跑一条独立系列）。各执行单元之间并行，单元内各集串行且模型保持一致。任一集失败将中断该单元（不影响其它单元）。
+          </div>
+          <label style="display:block;margin-bottom:6px">归档</label>
+          <select id="f-series-archive" onchange="onSeriesArchiveChange()" style="max-width:360px"></select>
+          <div id="series-episode-preview" style="font-size:12px;color:var(--text-1);margin-top:10px"></div>
+        </div>
+
+        <div id="short-drama-area" style="display:none;background:var(--bg-1);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:12px">
+          <div style="font-weight:600;margin-bottom:8px">短剧生成 — 上传 Word 长篇 + 集数</div>
+          <div style="font-size:12px;color:var(--text-2);margin-bottom:10px;line-height:1.6">
+            上传一篇完整故事/小说（.docx），系统会用 LLM 自动拆解出<b>全局人物小传、全局场景设计、前 n 集分集剧本</b>（忠实切分，不新增剧情）。
+            人物与场景作为<b>全局资产</b>统一指导各集生成：每集只生成自己出现的人物/场景，之前出现过的自动复用，新出现的从全局小传里生成。
+          </div>
+
+          <div class="form-group">
+            <label>文档来源</label>
+            <div class="radio-group">
+              <label class="radio-item"><input type="radio" name="sd-source" value="upload" checked onchange="toggleSdSource()"> 上传新文档</label>
+              <label class="radio-item"><input type="radio" name="sd-source" value="existing" onchange="toggleSdSource()"> 选择已拆解的文档</label>
+            </div>
+          </div>
+
+          <!-- 来源：上传新文档 -->
+          <div id="sd-upload-area">
+            <div class="form-row">
+              <div class="form-group">
+                <label>故事文档（.docx）</label>
+                <input type="file" id="sd-file" accept=".docx" class="fe-input">
+              </div>
+              <div class="form-group">
+                <label>生成集数 n</label>
+                <input type="number" id="sd-episodes" min="1" max="100" step="1" value="3" class="fe-input">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>剧名 <span style="font-size:11px;color:var(--text-2);font-weight:400">（留空则用文档解析出的标题）</span></label>
+                <input type="text" id="sd-title" placeholder="留空自动" class="fe-input">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>剧集类型 tag <span style="font-size:11px;color:var(--text-2);font-weight:400">（入库标记；批量任务时默认匹配「风格预设」）</span></label>
+                <select id="sd-style-tag" class="fe-input" onchange="if(typeof onSdTagChange==='function')onSdTagChange()">
+                  <option value="漫剧">漫剧</option>
+                  <option value="真人">真人</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>台词语言 tag <span style="font-size:11px;color:var(--text-2);font-weight:400">（入库标记；批量任务时默认匹配「台词语言」）</span></label>
+                <select id="sd-language-tag" class="fe-input" onchange="if(typeof onSdTagChange==='function')onSdTagChange()">
+                  <option value="中文">中文</option>
+                  <option value="英文">英文</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 来源：选择已拆解的文档 -->
+          <div id="sd-existing-area" style="display:none">
+            <div class="form-group">
+              <label>已拆解的短剧 <span style="font-size:11px;color:var(--text-2);font-weight:400">（复用其全局人物/场景与分集剧本，不再重拆）</span></label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <select id="sd-existing" class="fe-input" style="max-width:460px;flex:1" onchange="if(typeof onSdExistingChange==='function')onSdExistingChange()"></select>
+                <button type="button" class="btn btn-sm btn-danger" data-tip="删除选中的已拆解记录及其分集剧本" onclick="deleteSdExisting()">删除</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>拆解后的处理方式</label>
+            <div class="radio-group">
+              <label class="radio-item"><input type="radio" name="sd-run-mode" value="review" checked onchange="toggleSdRunMode()"> 先入库审阅（拆解后入库，由你检查/编辑，再用「多集连续生成」开跑）</label>
+              <label class="radio-item"><input type="radio" name="sd-run-mode" value="auto" onchange="toggleSdRunMode()"> 全自动（拆解后立即按所选模型组合逐集生成）</label>
+            </div>
+            <div style="font-size:11px;color:var(--text-2);margin-top:4px">全自动需在上方选好 LLM / Image / Video 组件与风格，并点页面底部「提交任务」直接提交；先入库审阅则点下方「拆解短剧」，只需任意 LLM 用于拆解。</div>
+          </div>
+          <div class="form-group" style="border-top:1px dashed var(--border);padding-top:10px;margin-top:8px">
+            <label style="font-weight:600;display:block">🧪 批量任务模式（对某一类组件做受控变量对比；选定后自动设置截止阶段与复用）</label>
+            <select id="sd-benchmark-dim" class="fe-input" onchange="onSdBenchmarkDimChange()" style="max-width:560px;margin-top:6px">
+              <option value="">不启用（正常生成）</option>
+              <option value="llm">对 LLM 做批量对比：多 LLM → 截止「分镜设计」，无需复用</option>
+              <option value="image">对图像模型做批量对比：固定 LLM·多图像 → 截止「参考图」，复用①分镜</option>
+              <option value="video">视频模型对比：固定 LLM+图像·多视频 → 完整生成，复用②分镜+参考图（只重跑视频）</option>
+              <option value="full">全流程对比：先 LLM → 再 图像 → 再 视频，自动串联（用指定 LLM/Image 结果作各段固定源）</option>
+              <option value="augment">增补模型对比：按生成模式匹配已有「全流程对比」，把新增模型自动并入对应阶段（与第一批并列）</option>
+            </select>
+            <div id="sd-benchmark-hint" style="font-size:11px;color:var(--text-2);margin-top:4px;line-height:1.5"></div>
+            <div id="sd-augment-fields" style="display:none;grid-template-columns:1fr;gap:8px;margin-top:8px">
+              <div>
+                <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:2px">挂靠的全流程对比（按「已拆解剧本 + 生成模式」自动匹配，多个时请选择）</label>
+                <select id="sd-augment-probe" class="fe-input" style="width:100%"><option value="">（请先在「来源」选择已拆解的短剧）</option></select>
+              </div>
+            </div>
+            <div id="sd-reuse-fields" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+              <div>
+                <input id="sd-reuse-series" class="fe-input" list="sd-reuse-series-list" placeholder="输入任务名搜索源系列…" oninput="onSdReuseSeriesChange()" onchange="onSdReuseSeriesChange()" style="width:100%">
+                <datalist id="sd-reuse-series-list"></datalist>
+              </div>
+              <select id="sd-reuse-combo" class="fe-input" onchange="onSdReuseComboChange()"><option value="">选择源组合…</option></select>
+            </div>
+            <div id="sd-full-fields" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+              <div>
+                <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:2px">指定固定 LLM（贯穿②③阶段）</label>
+                <select id="sd-full-fixed-llm" class="fe-input" style="width:100%"><option value="">从所选 LLM 中选择…</option></select>
+              </div>
+              <div>
+                <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:2px">指定固定 Image（贯穿③阶段）</label>
+                <select id="sd-full-fixed-image" class="fe-input" style="width:100%"><option value="">从所选 Image 中选择…</option></select>
+              </div>
+            </div>
+          </div>
+          <div id="sd-submit-row" style="text-align:right;margin-top:6px">
+            <button type="button" class="btn btn-primary" id="sd-submit-btn" onclick="submitShortDrama()">拆解短剧</button>
+          </div>
+          <div id="sd-result" style="display:none;margin-top:12px"></div>
+        </div>
+
+        <!-- 手动添加脚本：与「分组整理」统一为弹窗（fe-overlay / fe-dialog） -->
+        <div id="add-script-overlay" class="fe-overlay" style="display:none" onclick="if(event.target===this)toggleAddForm()">
+          <div class="fe-dialog" style="max-width:560px" onclick="event.stopPropagation()">
+            <div class="fe-header">
+              <span>+ 手动添加脚本</span>
+              <button type="button" class="fe-close-btn" onclick="toggleAddForm()">✕</button>
+            </div>
+            <div class="fe-body">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>剧本 ID <span style="font-size:11px;color:var(--text-2);font-weight:400">（留空则自动生成）</span></label>
+                  <input type="text" id="as-id" placeholder="留空自动生成唯一 ID">
+                </div>
+                <div class="form-group">
+                  <label>剧本名称</label>
+                  <input type="text" id="as-name" placeholder="如：我的自定义剧本">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>分组名称 <span style="font-size:11px;color:var(--text-2);font-weight:400">（同系列多集放同一分组）</span></label>
+                  <input type="text" id="as-archive" list="archive-options" placeholder="如：都市修仙系列">
+                </div>
+                <div class="form-group"><label>集数 <span style="font-size:11px;color:var(--text-2);font-weight:400">（同分组内排序，如 1、2）</span></label><input type="number" id="as-episode" min="1" step="1" placeholder="如：1"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>分类</label><input type="text" id="as-category" placeholder="如：生活、科幻"></div>
+                <div class="form-group"><label>标签（逗号分隔）</label><input type="text" id="as-tags" placeholder="如：写实, 动作, 科幻"></div>
+              </div>
+              <div class="form-group">
+                <label>剧本内容 * <span style="font-size:12px;color:#d29922;font-weight:normal">⚠ 剧本不要涉及黄暴、政治、色情内容，避免触发 API 安全机制导致批量生成失败</span></label>
+                <textarea id="as-script" style="min-height:120px" placeholder="输入完整的剧本/场景描述文字..."></textarea>
+              </div>
+              <div class="form-group">
+                <label>参考图片 <span style="font-size:11px;color:var(--text-2);font-weight:400">（可选）在剧本中自然引用，如"图片1"、"Image 0"、"那张城市夜景"等，系统会自动识别</span></label>
+                <div class="script-ref-images-area" id="as-ref-images-area">
+                  <div class="script-ref-images-grid" id="as-ref-images-grid"></div>
+                  <label class="script-ref-upload-btn">
+                    <input type="file" accept="image/*" multiple style="display:none" onchange="handleRefImageUpload(event, 'as')">
+                    + 上传参考图
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="fe-footer">
+              <button type="button" class="btn" onclick="toggleAddForm()">取消</button>
+              <button type="button" class="btn btn-primary" onclick="addScript()">确认添加</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 单集生成卡片：与多集/短剧统一的卡片样式；仅「单集生成」显示 -->
+        <div id="single-gen-area" style="background:var(--bg-1);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:12px">
+          <div style="font-weight:600;margin-bottom:8px">单集生成 — 选择剧本</div>
+          <div id="single-submode-row" class="radio-group" style="align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <span style="font-size:12px;color:var(--text-2)">单集模式：</span>
+            <label class="radio-item"><input type="radio" name="script-mode" value="select" checked onchange="toggleScriptMode()"> 手动选择</label>
+            <label class="radio-item"><input type="radio" name="script-mode" value="all" onchange="toggleScriptMode()"> 全部选择</label>
+            <label class="radio-item"><input type="radio" name="script-mode" value="sample" onchange="toggleScriptMode()"> 随机选择</label>
+          </div>
+          <!-- 勾选列表操作（仅“手动选择”相关）：全选 / 取消全选 / 分组筛选 -->
+          <div class="script-actions" style="margin-bottom:8px">
+            <span id="select-all-actions">
+              <button type="button" class="btn btn-sm" onclick="toggleAllScripts(true)">全选</button>
+              <button type="button" class="btn btn-sm" onclick="toggleAllScripts(false)">取消全选</button>
+            </span>
+            <label id="archive-filter-wrap" class="script-archive-filter-wrap" data-tip="按分组筛选剧本">分组
+              <input type="text" id="archive-search" class="script-archive-search" placeholder="搜分组名…" oninput="renderScriptCheckboxes()">
+              <select id="archive-filter" class="script-archive-filter" onchange="onArchiveFilterChange()">
+                <option value="">全部</option>
+              </select>
+            </label>
+            <span id="script-count" style="font-size:12px;color:var(--text-2)"></span>
+          </div>
+          <div id="script-select-area">
+            <div id="ck-scripts"></div>
+          </div>
+          <div id="script-sample-area" style="display:none">
+            <div class="form-row">
+              <div class="form-group"><label>采样数量</label><input type="number" id="f-sample" min="1" value="3"></div>
+              <div class="form-group"><label>随机种子（可选）</label><input type="number" id="f-seed" placeholder="如: 42"></div>
+            </div>
+          </div>
+
+          <!-- 继承历史任务资产：仅「单集生成」时显示 -->
+          <div id="inherit-panel-host" style="margin-top:14px;border:1px solid var(--border);border-radius:6px;padding:12px;background:var(--bg-0)">
+            <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="toggleInheritPanel()">
+              <div style="font-weight:600">📺 继承历史任务资产（多集短剧）</div>
+              <span id="inherit-panel-arrow" style="font-size:13px;color:var(--text-2)">▶ 展开</span>
+            </div>
+            <div id="inherit-panel-body" style="display:none;margin-top:12px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section" id="section-reuse" style="display:none;border:1px solid var(--purple);background:color-mix(in srgb, var(--purple) 6%, var(--bg-1))">
+        <div class="form-section-title" style="color:var(--purple)">复用旧任务数据</div>
+        <div style="font-size:12px;color:var(--text-2);margin-bottom:10px" id="reuse-source-label"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>选择源子任务</label>
+            <select id="f-reuse-subtask" onchange="onReuseSubtaskChange()">
+              <option value="">加载中...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>复用到阶段</label>
+            <select id="f-reuse-stage" onchange="onReuseStageChange()">
+              <option value="">不复用数据</option>
+              <option value="characters">复用角色图（重跑帧图+视频）</option>
+              <option value="frames">复用角色图 + 首尾帧数据</option>
+              <option value="videos">复用角色图 + 首尾帧 + 视频数据</option>
+            </select>
+          </div>
+        </div>
+        <div id="reuse-hint" style="font-size:12px;color:var(--text-2);margin-top:4px;display:none"></div>
+      </div>
+
+      <div class="form-section" id="section-run-params">
+        <div class="form-section-title">运行参数</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>风格预设</label>
+            <select id="f-style-preset">
+              <option value="">自定义…</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>风格描述</label>
+            <input type="text" id="f-style" value="动漫风格">
+          </div>
+          <div class="form-group">
+            <label>台词语言</label>
+            <select id="f-language" title="最终视频中人物台词使用的语言。选“跟随剧本原文”则保留剧本原语言不翻译。">
+              <option value="">跟随剧本原文</option>
+              <option value="中文">中文</option>
+              <option value="English">英语 (English)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex:1">
+            <label>需求描述</label>
+            <textarea id="f-req" placeholder="如：分镜过渡自然，要有网络短剧的快节奏感">整体要有网剧的快节奏感和爽感，每个shot视频内可以多个短镜头/视角去进行快节奏呈现，尽量不要出现长镜头与全景镜头</textarea>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label id="f-parallel-label">并发数</label>
+            <input type="number" id="f-parallel" min="1" max="32" value="2">
+            <div id="f-parallel-hint" style="font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.5">
+              同时执行的子任务数量（子任务 = 模型组合「LLM×Image×Video」× 剧本的每种组合）。越大整体越快，但对厂商 API 的并发请求与配额压力越大。
+            </div>
+          </div>
+          <div class="form-group">
+            <label>截止阶段（可选）</label>
+            <select id="f-stop" onchange="onStopStageChange()">
+              <option value="">完整流程</option>
+              <option value="llm_text">剧本分析后停止（角色+分镜+摄像机树，不跑肖像）</option>
+              <option value="characters">角色肖像后停止</option>
+              <option value="frames">分镜帧图后停止</option>
+              <option value="videos">分镜视频后停止</option>
+            </select>
+          </div>
+        </div>
+        <div id="section-candidates" style="background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+          <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">候选数量（抽卡次数）</div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap">
+            <div class="form-group" style="flex:1;min-width:120px;margin:0">
+              <label style="font-size:12px">角色三视图</label>
+              <input type="number" id="f-char-cand" min="1" max="10" value="1" title="每个角色生成多少组三视图候选">
+            </div>
+            <div class="form-group" id="f-frame-cand-group" style="flex:1;min-width:120px;margin:0">
+              <label style="font-size:12px">首尾帧</label>
+              <input type="number" id="f-frame-cand" min="1" max="10" value="1" title="每个分镜的首帧/尾帧生成多少张候选图（多参考生视频模式下不生效）">
+            </div>
+            <div class="form-group" style="flex:1;min-width:120px;margin:0">
+              <label style="font-size:12px">分镜视频</label>
+              <input type="number" id="f-video-cand" min="1" max="10" value="1" title="每个分镜生成多少个候选视频">
+            </div>
+          </div>
+          <div style="margin-top:6px;font-size:12px;color:var(--text-2);line-height:1.5">
+            候选数 &gt; 1 时，每个阶段会生成多个候选供人工选优。数值越大耗时越长、资源消耗越多。
+          </div>
+          <div id="adaptive-cand-hint" style="display:none;margin-top:6px;padding:6px 10px;border-radius:6px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.25);font-size:12px;color:var(--green);line-height:1.5">
+            自适应迭代模式下各环节候选数固定为 1，由 Judger 通过迭代优化提升质量。
+          </div>
+        </div>
+        <div id="section-selection-mode" style="background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+          <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">候选选择模式</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label class="checkbox-item" style="padding:0"><input type="radio" name="selection-mode" value="manual" checked onchange="onSelectionModeChange()"> <span>自动选择 candidate_0</span></label>
+            <label class="checkbox-item" style="padding:0"><input type="radio" name="selection-mode" value="random" onchange="onSelectionModeChange()"> <span>随机选择 candidate — 从候选中随机选取一个</span></label>
+            <label class="checkbox-item" style="padding:0"><input type="radio" name="selection-mode" value="hitl" onchange="onSelectionModeChange()"> <span>Human-in-the-Loop — 按阶段人工选优</span></label>
+            <label class="checkbox-item" style="padding:0"><input type="radio" name="selection-mode" value="auto_fixed" onchange="onSelectionModeChange()"> <span>AutoJudger 固定选优 — VLM 从固定候选中评分选最优</span></label>
+            <label class="checkbox-item" style="padding:0"><input type="radio" name="selection-mode" value="auto_adaptive" onchange="onSelectionModeChange()"> <span>AutoJudger 自适应迭代 — VLM 评分 + 智能级联重生成</span></label>
+          </div>
+          <div id="hitl-stop-hint" style="display:none;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.25);font-size:12px;color:var(--blue);line-height:1.6">
+            ⚙ 已启用 Human-in-the-Loop：截止阶段设置将被忽略，由系统自动管理各阶段暂停点。<br>
+            建议同时将候选数量设为 &gt; 1，以获得多组候选供挑选。
+          </div>
+          <div id="autojudger-config" style="display:none;margin-top:10px;padding:10px 12px;border-radius:6px;background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18)">
+            <div style="font-size:12px;font-weight:500;color:var(--text-0);margin-bottom:8px">AutoJudger 配置</div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+              <label style="font-size:12px;color:var(--text-1)">Judger VLM:
+                <select id="f-judger" style="margin-left:4px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px"></select>
+              </label>
+              <label id="lbl-score-threshold" style="font-size:12px;color:var(--text-1);display:none">分数阈值:
+                <input type="number" id="f-judger-threshold" value="7" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+              </label>
+<label id="lbl-max-iterations" style="font-size:12px;color:var(--text-1);display:none">全局最大迭代数:
+                <input type="number" id="f-judger-iterations" value="3" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+              </label>
+              <label id="lbl-retry-candidates" style="font-size:12px;color:var(--text-1);display:none">Retry候选数:
+                <input type="number" id="f-judger-retry-candidates" value="3" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+              </label>
+            </div>
+            <div id="lbl-stage-iterations" style="display:none;margin-top:8px;padding:8px 10px;border-radius:4px;background:rgba(163,113,247,.06);border:1px solid rgba(163,113,247,.15)">
+              <div style="font-size:11px;font-weight:500;color:var(--text-1);margin-bottom:6px">各环节迭代上限（留空则使用全局值）</div>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+                <label style="font-size:12px;color:var(--text-1)">肖像:
+                  <input type="number" id="f-portrait-iterations" placeholder="全局" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+                </label>
+                <label style="font-size:12px;color:var(--text-1)">帧图:
+                  <input type="number" id="f-frame-iterations" placeholder="全局" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+                </label>
+                <label style="font-size:12px;color:var(--text-1)">视频:
+                  <input type="number" id="f-video-iterations" placeholder="全局" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+                </label>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:11px;color:var(--text-2);line-height:1.5">
+              建议候选数量设为 ≥ 2，以便 Judger 能在多个候选中择优。
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="f-hitl">
+        <div style="background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+          <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">报告与产物</div>
+          <div style="display:flex;gap:20px;flex-wrap:wrap">
+            <label class="checkbox-item" style="padding:0">
+              <input type="checkbox" id="f-generate-report" checked>
+              <span>自动生成分析报告（任务完成后生成 final_report.json）</span>
+            </label>
+            <label class="checkbox-item" style="padding:0">
+              <input type="checkbox" id="f-export">
+              <span>上传到对象存储</span>
+            </label>
+            <label class="checkbox-item" style="padding:0">
+              <input type="checkbox" id="f-keep-shared" checked>
+              <span>保留共享中间目录</span>
+            </label>
+            <label class="checkbox-item" style="padding:0">
+              <input type="checkbox" id="f-adaptive-duration" checked>
+              <span>自适应时长（根据 shot 内容复杂度自动调整每个片段的视频时长）</span>
+            </label>
+            <label class="checkbox-item" style="padding:0">
+              <input type="checkbox" id="f-duration-aware-storyboard">
+              <span>视频时长感知分镜（根据视频模型时长能力优化分镜数量和内容密度）</span>
+            </label>
+            <div id="duration-aware-storyboard-hint" style="display:none;margin-top:4px;font-size:12px;color:var(--yellow);line-height:1.5">
+              ⚠ 多视频模型且含非高级模型时无法开启「视频时长感知分镜」：分镜设计在共享阶段执行，无法统一优化。若选中的多个视频模型全部为高级模型（Seedance 2.5 / Wan 3.0 / MiniMax），则可统一启用。
+            </div>
+            <div id="das-crossbucket" style="display:none;margin-top:6px;padding:8px 10px;border:1px solid var(--yellow);border-radius:6px;background:rgba(210,153,34,.08)">
+              <div id="das-crossbucket-note" style="font-size:12px;color:var(--yellow);line-height:1.5;margin-bottom:6px"></div>
+              <label id="das-crossbucket-select" style="font-size:12px;color:var(--text-1)">用于分镜的最长单镜时长：
+                <select id="f-max-shot-duration" style="margin-left:6px"></select>
+              </label>
+              <div id="das-crossbucket-tiers" style="display:none;font-size:12px;color:var(--text-1);line-height:1.6"></div>
+              <div id="das-unified-cap" style="display:none;margin-top:8px;font-size:12px;color:var(--text-1);line-height:1.6">
+                <label>统一参考图 cap：
+                  <select id="f-unified-ref-cap" style="margin-left:6px">
+                    <option value="none">不统一（按各模型能力分桶）</option>
+                    <option value="4">4 张</option>
+                    <option value="7" selected>7 张（默认）</option>
+                    <option value="9">9 张</option>
+                  </select>
+                </label>
+                <div style="margin-top:4px;color:var(--text-2)">高级范式（宫格 / 多参考图）下把同桶视频模型的参考图上限统一为 min(模型 cap, 此值)：能力 ≥ 此值的模型收敛到该值、共享同一份参考图 bundle（受控变量、合并分桶）；能力 &lt; 此值的保留自身上限、独立分桶。</div>
+              </div>
+            </div>
+          </div>
+          <div id="export-hint" style="margin-top:8px;font-size:12px;color:var(--text-2);line-height:1.6">
+            上传后可通过 对象存储 URL 分享产物、在 Web 界面查看导出报告。无论完整流程还是部分阶段结果均支持上传。
+          </div>
+          <div id="stop-export-hint" style="display:none;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.25);font-size:12px;color:var(--yellow);line-height:1.6">
+            ⚡ 已设置截止阶段：流程将在指定阶段完成后停止。如需上传中间产物到对象存储，请勾选上方「上传到对象存储」选项。
+          </div>
+        </div>
+
+        <div id="grid-feature-block" style="display:none;background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+          <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">生成模式（标准为默认；其余三项为高级模式，仅 Seedance 2.5 / Wan 3.0 / MiniMax 支持）</div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.6">
+            <label style="display:flex;gap:8px;align-items:flex-start">
+              <input type="radio" name="advanced-mode" value="standard" checked style="margin-top:3px">
+              <span>
+                <strong>标准模式</strong>
+                <span style="color:var(--text-2);font-size:12px">— 默认（非高级）；标准 ff2v / flf2v 流程，按 shot 分解出首/尾帧后驱动视频。换机位时用视频模型做转场抽帧得到新机位参考。</span>
+              </span>
+            </label>
+            <label style="display:flex;gap:8px;align-items:flex-start">
+              <input type="radio" name="advanced-mode" value="ff_lf" style="margin-top:3px">
+              <span>
+                <strong>首尾帧模式</strong>
+                <span style="color:var(--text-2);font-size:12px">— 标准模式的「去视频转场」变体：保留摄像机树与 ff/lf 帧，但换机位时<strong>不调视频模型</strong>，直接以父镜（前一片段）的帧作图像参考重绘新机位首帧。</span>
+              </span>
+            </label>
+            <label style="display:flex;gap:8px;align-items:flex-start">
+              <input type="radio" name="advanced-mode" value="grid" style="margin-top:3px">
+              <span>
+                <strong>宫格生视频</strong>
+                <span style="color:var(--text-2);font-size:12px">— 把 shot 分解为多节拍（4 或 9 / 3–9），合成图或关键帧驱动 refimg2v。</span>
+              </span>
+            </label>
+            <label style="display:flex;gap:8px;align-items:flex-start">
+              <input type="radio" name="advanced-mode" value="multiref" style="margin-top:3px">
+              <span>
+                <strong>多参考生视频</strong>
+                <span style="color:var(--text-2);font-size:12px">— 跳过帧图阶段；用关键元素（角色/场景/道具）参考图直接驱动 refimg2v。</span>
+              </span>
+            </label>
+            <label style="display:flex;gap:8px;align-items:flex-start">
+              <input type="radio" name="advanced-mode" value="smartref" style="margin-top:3px">
+              <span>
+                <strong>智能继承生视频</strong>
+                <span style="color:var(--text-2);font-size:12px">— 在多参考基础上，按镜头继承关系拓扑生成，并用 VLM 从父片段末帧选继承参考图，提升跨镜头连贯性。</span>
+              </span>
+            </label>
+          </div>
+
+          <div id="grid-route-row" style="display:none;margin-left:28px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:13px;line-height:1.6">
+            <div style="font-size:12px;color:var(--text-2);margin-bottom:6px">宫格路线选择：</div>
+            <label style="margin-right:16px;display:block;margin-bottom:4px">
+              <input type="radio" name="grid-strategy" value="grid2v" checked>
+              路线 A：grid2v（一张大宫格合成图，由图像模型一次生成 → 视频模式 refimg2v；固定 2×2 或 3×3，节拍数自动取 4 或 9）
+            </label>
+            <div id="grid2v-2x2-note" style="display:none;margin-left:28px;margin-bottom:6px;font-size:12px;color:var(--yellow);line-height:1.5">
+              ⚠ 所选模型的 refimg2v 参考图上限不足 9 张，无法容纳 3×3（9 张切片）——grid2v 下将<strong>固定按 2×2（4 格）</strong>规划与生成，不会出现 3×3。
+            </div>
+            <label style="display:block">
+              <input type="radio" name="grid-strategy" value="keyframe2v">
+              路线 B：keyframe2v（N 张独立关键帧，由图像模型多次生成 → 视频模式 refimg2v + prompt 注入；默认节拍数 2–4，仅在极少数明确列出多切镜节拍的镜头才扩到 5–9，由 LLM 视镜头复杂度自定）
+            </label>
+          </div>
+
+          <div id="multiref-info-row" style="display:none;margin-left:28px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-2);line-height:1.5">
+            启用后：① LLM 抽取场景与道具关键元素并落 <code>key_elements_registry.json</code>；② 图像阶段生成 portrait + scene + prop 参考图（不生成 first/last frame）；③ 视频阶段直接 refimg2v。
+          </div>
+          <div id="smartref-info-row" style="display:none;margin-left:28px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-2);line-height:1.5">
+            在「多参考生视频」全部能力之上额外：① 继承父镜直接取自<strong>摄像机树父节点</strong>（<code>camera_tree.json</code> 的 parent_shot_idx）；② 视频阶段按摄像机树拓扑分波生成（父片段先生成，树分叉时子镜并行）；③ 切分父片段「每段末帧」由 VLM 选下一镜应承接的那一帧作为继承参考图。复用/续集：非视频产物可从 multiref 或 smartref 复用；<strong>视频片段仅支持从 smartref 任务复用</strong>。
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:right;margin-top:8px">
+        <button type="submit" class="btn btn-primary" data-tip="提交并在后台启动批量任务" style="padding:10px 32px;font-size:15px">提交任务</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ====== 任务详情 ====== -->
+  <section id="view-detail" class="view">
+    <div class="back-link" onclick="showView('tasks')">&larr; 返回任务列表</div>
+    <div id="detail-content"></div>
+  </section>
+
+  <!-- ====== 添加子任务 ====== -->
+  <section id="view-add-subtask" class="view">
+    <div class="back-link" id="asm-back-link">&larr; 返回任务详情</div>
+    <h2 style="font-size:20px;color:var(--text-0);margin-bottom:16px">➕ 添加子任务</h2>
+    <input type="hidden" id="asm-task-id">
+
+    <div class="form-section">
+      <div class="form-section-title">基本信息</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>子任务名称 *</label>
+          <input type="text" id="asm-name" placeholder="如：demo_auto_script01">
+        </div>
+        <div class="form-group">
+          <label>共享上游产物自</label>
+          <select id="asm-share-from" onchange="onAsmShareFromChange()">
+            <option value="">不共享（完整 pipeline）</option>
+          </select>
+          <div style="font-size:11px;color:var(--text-2);margin-top:3px">选择一个已完成的子任务，复用其 pipeline 产物</div>
+        </div>
+      </div>
+      <div id="asm-share-stage-group" style="display:none;margin-top:4px;padding:12px 14px;border-radius:var(--radius);background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18)">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <label style="font-size:13px;font-weight:500;color:var(--blue);margin:0;white-space:nowrap">复用到阶段</label>
+          <select id="asm-share-stage" onchange="onAsmShareStageChange()" style="min-width:240px">
+            <option value="llm_text">仅复用剧本分析文本（角色+分镜+摄像机）</option>
+            <option value="characters">复用角色图（重跑帧图+视频）</option>
+            <option value="frames" selected>复用角色图 + 首尾帧数据</option>
+            <option value="videos">复用角色图 + 首尾帧 + 视频数据</option>
+          </select>
+        </div>
+        <div id="asm-share-stage-hint" style="font-size:12px;color:var(--text-2);margin-top:6px;line-height:1.5"></div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">模型组件</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>LLM 组件</label>
+          <select id="asm-llm"></select>
+        </div>
+        <div class="form-group">
+          <label>Image 组件</label>
+          <select id="asm-image"></select>
+        </div>
+        <div class="form-group">
+          <label>Video 组件</label>
+          <select id="asm-video"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">示例剧本</div>
+      <div class="script-actions">
+        <button type="button" class="btn btn-sm" onclick="toggleAsmAddForm()">+ 手动添加脚本</button>
+        <button type="button" class="btn btn-sm" onclick="document.getElementById('asm-import-file').click()">&#8593; 导入 JSON</button>
+        <input type="file" id="asm-import-file" accept=".json" style="display:none" onchange="handleAsmImport(event)">
+        <span id="asm-script-count" style="font-size:12px;color:var(--text-2);margin-left:auto"></span>
+      </div>
+      <div id="asm-add-script-form" style="display:none" class="add-script-panel">
+        <div class="form-row">
+          <div class="form-group">
+            <label>剧本 ID <span style="font-size:11px;color:var(--text-2);font-weight:400">（留空则自动生成）</span></label>
+            <input type="text" id="asm-as-id" placeholder="留空自动生成唯一 ID">
+          </div>
+          <div class="form-group">
+            <label>剧本名称</label>
+            <input type="text" id="asm-as-name" placeholder="如：我的自定义剧本">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>分类</label><input type="text" id="asm-as-category" placeholder="如：生活、科幻"></div>
+          <div class="form-group"><label>标签（逗号分隔）</label><input type="text" id="asm-as-tags" placeholder="如：写实, 动作, 科幻"></div>
+        </div>
+        <div class="form-group">
+          <label>剧本内容 * <span style="font-size:12px;color:#d29922;font-weight:normal">⚠ 剧本不要涉及黄暴、政治、色情内容，避免触发 API 安全机制导致批量生成失败</span></label>
+          <textarea id="asm-as-script" style="min-height:120px" placeholder="输入完整的剧本/场景描述文字..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>参考图片 <span style="font-size:11px;color:var(--text-2);font-weight:400">（可选）在剧本中自然引用</span></label>
+          <div class="script-ref-images-area" id="asm-ref-images-area">
+            <div class="script-ref-images-grid" id="asm-ref-images-grid"></div>
+            <label class="script-ref-upload-btn">
+              <input type="file" accept="image/*" multiple style="display:none" onchange="handleRefImageUpload(event, 'asm')">
+              + 上传参考图
+            </label>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn btn-sm" onclick="toggleAsmAddForm()">取消</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="addAsmScript()">确认添加</button>
+        </div>
+      </div>
+      <div id="asm-script-list"></div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">运行参数</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>风格描述</label>
+          <input type="text" id="asm-style" value="动漫风格">
+        </div>
+        <div class="form-group">
+          <label>台词语言</label>
+          <select id="asm-language" title="最终视频中人物台词使用的语言。选“跟随剧本原文”则保留剧本原语言不翻译。">
+            <option value="">跟随剧本原文</option>
+            <option value="中文">中文</option>
+            <option value="English">英语 (English)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>需求描述</label>
+          <textarea id="asm-req" placeholder="如：分镜过渡自然，要有网络短剧的快节奏感">整体要有网剧的快节奏感和爽感，每个shot视频内可以多个短镜头/视角去进行快节奏呈现，尽量不要出现长镜头与全景镜头</textarea>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>截止阶段（可选）</label>
+          <select id="asm-stop">
+            <option value="">完整流程</option>
+            <option value="llm_text">剧本分析后停止（不跑肖像）</option>
+            <option value="characters">角色肖像后停止</option>
+            <option value="frames">分镜帧图后停止</option>
+            <option value="videos">分镜视频后停止</option>
+          </select>
+        </div>
+      </div>
+      <div style="background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+        <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">候选数量（抽卡次数）</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div class="form-group" style="flex:1;min-width:120px;margin:0">
+            <label style="font-size:12px">角色三视图</label>
+            <input type="number" id="asm-char-cand" min="1" max="10" value="1" title="每个角色生成多少组三视图候选">
+          </div>
+          <div class="form-group" style="flex:1;min-width:120px;margin:0">
+            <label style="font-size:12px">首尾帧</label>
+            <input type="number" id="asm-frame-cand" min="1" max="10" value="1" title="每个分镜的首帧/尾帧生成多少张候选图">
+          </div>
+          <div class="form-group" style="flex:1;min-width:120px;margin:0">
+            <label style="font-size:12px">分镜视频</label>
+            <input type="number" id="asm-video-cand" min="1" max="10" value="1" title="每个分镜生成多少个候选视频">
+          </div>
+        </div>
+        <div style="margin-top:6px;font-size:12px;color:var(--text-2);line-height:1.5">
+          候选数 &gt; 1 时，每个阶段会生成多个候选供人工选优。数值越大耗时越长、资源消耗越多。
+        </div>
+        <div id="asm-adaptive-cand-hint" style="display:none;margin-top:6px;padding:6px 10px;border-radius:6px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.25);font-size:12px;color:var(--green);line-height:1.5">
+          自适应迭代模式下各环节候选数固定为 1，由 Judger 通过迭代优化提升质量。
+        </div>
+      </div>
+      <div style="background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+        <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">候选选择模式</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label class="checkbox-item" style="padding:0"><input type="radio" name="asm-selection-mode" value="manual" checked onchange="onAsmModeChange()"> <span>自动选择 candidate_0</span></label>
+          <label class="checkbox-item" style="padding:0"><input type="radio" name="asm-selection-mode" value="random" onchange="onAsmModeChange()"> <span>随机选择 candidate — 从候选中随机选取一个</span></label>
+          <label class="checkbox-item" style="padding:0"><input type="radio" name="asm-selection-mode" value="hitl" onchange="onAsmModeChange()"> <span>Human-in-the-Loop — 按阶段人工选优</span></label>
+          <label class="checkbox-item" style="padding:0"><input type="radio" name="asm-selection-mode" value="auto_fixed" onchange="onAsmModeChange()"> <span>AutoJudger 固定选优 — VLM 从固定候选中评分选最优</span></label>
+          <label class="checkbox-item" style="padding:0"><input type="radio" name="asm-selection-mode" value="auto_adaptive" onchange="onAsmModeChange()"> <span>AutoJudger 自适应迭代 — VLM 评分 + 智能级联重生成</span></label>
+        </div>
+        <div id="asm-hitl-hint" style="display:none;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.25);font-size:12px;color:var(--blue);line-height:1.6">
+          已启用 Human-in-the-Loop：截止阶段设置将被忽略，由系统自动管理各阶段暂停点。<br>
+          建议同时将候选数量设为 &gt; 1，以获得多组候选供挑选。
+        </div>
+        <div id="asm-judger-config" style="display:none;margin-top:10px;padding:10px 12px;border-radius:6px;background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18)">
+          <div style="font-size:12px;font-weight:500;color:var(--text-0);margin-bottom:8px">AutoJudger 配置</div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+            <label style="font-size:12px;color:var(--text-1)">Judger VLM:
+              <select id="asm-judger" style="margin-left:4px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px"></select>
+            </label>
+            <label id="asm-lbl-threshold" style="font-size:12px;color:var(--text-1);display:none">分数阈值:
+              <input type="number" id="asm-threshold" value="7" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+            </label>
+<label id="asm-lbl-iterations" style="font-size:12px;color:var(--text-1);display:none">全局最大迭代数:
+              <input type="number" id="asm-iterations" value="3" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+            </label>
+            <label id="asm-lbl-retry" style="font-size:12px;color:var(--text-1);display:none">Retry候选数:
+              <input type="number" id="asm-retry" value="3" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+            </label>
+          </div>
+          <div id="asm-lbl-stage-iterations" style="display:none;margin-top:8px;padding:8px 10px;border-radius:4px;background:rgba(163,113,247,.06);border:1px solid rgba(163,113,247,.15)">
+            <div style="font-size:11px;font-weight:500;color:var(--text-1);margin-bottom:6px">各环节迭代上限（留空则使用全局值）</div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+              <label style="font-size:12px;color:var(--text-1)">肖像:
+                <input type="number" id="asm-portrait-iterations" placeholder="全局" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+              </label>
+              <label style="font-size:12px;color:var(--text-1)">帧图:
+                <input type="number" id="asm-frame-iterations" placeholder="全局" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+              </label>
+              <label style="font-size:12px;color:var(--text-1)">视频:
+                <input type="number" id="asm-video-iterations" placeholder="全局" min="1" max="10" style="width:50px;padding:3px 6px;font-size:12px;background:var(--bg-1);color:var(--text-0);border:1px solid var(--border);border-radius:4px">
+              </label>
+            </div>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:var(--text-2);line-height:1.5">
+            建议候选数量设为 ≥ 2，以便 Judger 能在多个候选中择优。
+          </div>
+        </div>
+      </div>
+      <div style="background:var(--bg-0);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:8px">
+        <div style="font-size:13px;font-weight:500;color:var(--text-0);margin-bottom:10px">其他选项</div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap">
+          <label class="checkbox-item" style="padding:0">
+            <input type="checkbox" id="asm-export">
+            <span>上传到对象存储（生成 final_report.json）</span>
+          </label>
+          <label class="checkbox-item" style="padding:0">
+            <input type="checkbox" id="asm-adaptive-duration" checked>
+            <span>自适应时长（根据 shot 内容复杂度自动调整每个片段的视频时长）</span>
+          </label>
+            <label class="checkbox-item" style="padding:0">
+              <input type="checkbox" id="asm-duration-aware-storyboard" checked>
+              <span>视频时长感知分镜（根据视频模型时长能力优化分镜数量和内容密度）</span>
+            </label>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+      <button type="button" class="btn" id="asm-cancel-btn">取消</button>
+      <button type="button" class="btn btn-primary" onclick="submitAddSubtask()" style="padding:10px 32px;font-size:15px">提交子任务</button>
+    </div>
+  </section>
+
+  <!-- ====== 拼接多集 ====== -->
+  <section id="view-concat" class="view">
+    <div id="concat-content"></div>
+  </section>
+
+  <!-- ====== DramaChain Agent 介绍 ====== -->
+  <section id="view-intro" class="view"></section>
+</main>
+
+<!-- Modal -->
+<div id="modal" class="modal" onclick="closeModal(event)">
+  <div class="modal-backdrop"></div>
+  <div class="modal-body">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <img id="modal-img" style="display:none">
+    <video id="modal-video" controls style="display:none"></video>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden"></div>
+<!-- Error Banner -->
+<div id="error-banner" style="display:none"></div>
+
+
+<!-- Template Dialog -->
+<div id="template-overlay" class="tutorial-overlay" style="display:none" onclick="if(event.target===this)closeTemplateDialog()">
+  <div class="tutorial-dialog" style="max-width:560px">
+    <div class="tutorial-header" style="background:linear-gradient(135deg,#238636 0%,#1a7f37 100%)">
+      <span class="tutorial-title">🚀 新手快速模板</span>
+      <button class="tutorial-close" onclick="closeTemplateDialog()">&times;</button>
+    </div>
+    <div style="padding:24px;overflow-y:auto">
+      <p style="color:var(--text-2);margin:0 0 20px;font-size:13px;line-height:1.5">选择一个模板，系统将自动填入推荐配置。你可以在提交前修改任何参数。</p>
+
+      <div class="template-card" onclick="applyTemplate('hitl')" style="cursor:pointer;border:1px solid rgba(88,166,255,.25);border-radius:var(--radius);padding:16px;margin-bottom:14px;background:rgba(88,166,255,.04);transition:all .15s">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:20px">🎨</span>
+          <strong style="font-size:15px;color:var(--blue)">HITL 精细创作</strong>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);line-height:1.6">
+          Human-in-the-Loop 模式，候选数为 1，每个环节完成后暂停等你审核。<br>
+          <strong>核心亮点：</strong>每个阶段都支持自由编辑 Prompt，精准调整到满意。
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:8px">
+          共享模式 · GPT-5.5 + GPT Image 2 + Seedance 2.5 · 候选数 1 · HITL
+        </div>
+      </div>
+
+      <div class="template-card" onclick="applyTemplate('auto_gen')" style="cursor:pointer;border:1px solid rgba(63,185,80,.25);border-radius:var(--radius);padding:16px;margin-bottom:14px;background:rgba(63,185,80,.04);transition:all .15s">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:20px">🚀</span>
+          <strong style="font-size:15px;color:var(--green)">全自动生成（推荐）</strong>
+          <span style="font-size:11px;background:var(--green);color:#fff;padding:2px 8px;border-radius:10px;margin-left:auto">推荐</span>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);line-height:1.6">
+          一键全自动跑完全流程，所有环节只用单个候选，无需人工干预。<br>
+          <strong>适用场景：</strong>快速出片、批量生产，配置与 HITL 一致但跳过人工审核。
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:8px">
+          共享模式 · GPT-5.5 + GPT Image 2 + Seedance 2.5 · 候选数 1 · 全自动
+        </div>
+      </div>
+
+      <div class="template-card" onclick="applyTemplate('auto_batch')" style="cursor:pointer;border:1px solid rgba(63,185,80,.25);border-radius:var(--radius);padding:16px;margin-bottom:14px;background:rgba(63,185,80,.04);transition:all .15s">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:20px">⚡</span>
+          <strong style="font-size:15px;color:var(--green)">全自动跑批 · 视频模型对比</strong>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);line-height:1.6">
+          共享模式，前两阶段固定（LLM + 图片模型各选一个），视频阶段分叉对比。<br>
+          <strong>配置示例：</strong>角色分析和帧图只跑一次，<code>seedance_2_5</code> 和 <code>wan_3_0</code> 各自生成视频。
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:8px">
+          共享模式 · GPT-5.5 + GPT Image 2 + Seedance 2.5 / Wan 3.0 · 候选数 1
+        </div>
+      </div>
+
+      <div style="margin:18px 0 12px;padding-top:14px;border-top:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:12px">
+          <span style="font-size:13px;font-weight:600;color:var(--text-2)">AutoJudge 模式</span>
+          <span style="font-size:10px;background:var(--yellow);color:#000;padding:1px 6px;border-radius:8px;font-weight:600">实验功能</span>
+        </div>
+
+        <div class="template-card" onclick="applyTemplate('auto_fixed')" style="cursor:pointer;border:1px solid rgba(210,153,34,.25);border-radius:var(--radius);padding:16px;margin-bottom:14px;background:rgba(210,153,34,.04);transition:all .15s">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="font-size:20px">🏅</span>
+            <strong style="font-size:15px;color:var(--yellow)">AutoJudge 固定选优</strong>
+            <span style="font-size:10px;background:rgba(210,153,34,.15);color:var(--yellow);padding:2px 6px;border-radius:8px">实验</span>
+          </div>
+          <div style="font-size:13px;color:var(--text-2);line-height:1.6">
+            生成多个候选，由 AI 评审自动打分并选择最佳结果，无需人工干预。<br>
+            <strong>适用场景：</strong>希望自动获得较优质量、不需要手动逐个审核的批量任务。
+          </div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:8px">
+            共享模式 · GPT-5.5 + GPT Image 2 + Seedance 2.5 · 角色×2 帧×3 视频×2 · Gemini 3 Flash 评审
+          </div>
+        </div>
+
+        <div class="template-card" onclick="applyTemplate('auto_adaptive')" style="cursor:pointer;border:1px solid rgba(163,113,247,.25);border-radius:var(--radius);padding:16px;background:rgba(163,113,247,.04);transition:all .15s">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="font-size:20px">🧠</span>
+            <strong style="font-size:15px;color:#a371f7">AutoJudge 自适应优化</strong>
+            <span style="font-size:10px;background:rgba(163,113,247,.15);color:#a371f7;padding:2px 6px;border-radius:8px">实验</span>
+          </div>
+          <div style="font-size:13px;color:var(--text-2);line-height:1.6">
+            AI 评审打分后，对不达标的产物自动修改 Prompt 并重新生成，迭代优化直到达标。<br>
+            <strong>适用场景：</strong>追求自动化极致质量，愿意消耗更多时间和 API 调用换取高分产物。
+          </div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:8px">
+            共享模式 · GPT-5.5 + GPT Image 2 + Seedance 2.5 · 阈值 9 分 · 最多 3 轮迭代 · Gemini 3.1 Pro 评审
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tutorial Overlay -->
+<div id="tutorial-overlay" class="tutorial-overlay" style="display:none" onclick="if(event.target===this)closeTutorial()">
+  <div class="tutorial-dialog tutorial-dialog-wide">
+    <div class="tutorial-header">
+      <span class="tutorial-title">📖 配置教程</span>
+      <button class="tutorial-close" onclick="closeTutorial()">&times;</button>
+    </div>
+    <div id="tutorial-content" class="tutorial-content"></div>
+  </div>
+</div>
+
+<script src="/web/js/state.js?v=240"></script>
+<script src="/web/js/helpers.js?v=247"></script>
+<script src="/web/js/api.js?v=240"></script>
+<script src="/web/js/router.js?v=241"></script>
+<script src="/web/js/tasks.js?v=246"></script>
+<script src="/web/js/form.js?v=293"></script>
+<script src="/web/js/config.js?v=242"></script>
+<script src="/web/js/iteration.js?v=240"></script>
+<script src="/web/js/artifacts.js?v=241"></script>
+<script src="/web/js/report_analytics.js?v=240"></script>
+<script src="/web/js/edit.js?v=240"></script>
+<script src="/web/js/metrics.js?v=240"></script>
+<script src="/web/js/inherit_panel.js?v=240"></script>
+<script src="/web/js/recap_tab.js?v=240"></script>
+<script src="/web/js/inherited_assets_tab.js?v=240"></script>
+<script src="/web/js/detail.js?v=242"></script>
+<script src="/web/js/actions.js?v=240"></script>
+<script src="/web/js/concat.js?v=6"></script>
+<script src="/web/js/intro.js?v=257"></script>
+<script src="/web/js/app.js?v=240"></script>
+<script>
+async function doLogout(){
+  try{ await fetch('/api/logout',{method:'POST'}); }catch(_){}
+  location.href='/login';
+}
+</script>
+</body>
+</html>

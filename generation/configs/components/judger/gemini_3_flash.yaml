@@ -1,0 +1,11 @@
+# Gemini 3 Flash Preview as the AutoJudger VLM (native video understanding)
+# (https://ai.google.dev/gemini-api/docs/models)
+init_args:
+  provider: gemini
+  model: gemini-3-flash-preview
+  api_key_env: GEMINI_API_KEY
+  api_timeout: 900
+video_frame_fallback: false
+video_max_frames: 8
+max_requests_per_minute: 60
+max_requests_per_day: 10000

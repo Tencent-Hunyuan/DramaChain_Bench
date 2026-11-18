@@ -1,0 +1,24 @@
+# MiniMax-H3 via the MiniMax video generation v2 API
+# (https://platform.minimaxi.com/docs/api-reference/video-generation-v2-create)
+# International endpoint: set base_url to https://api.minimax.io and use a key from
+# https://platform.minimax.io.
+class_path: dramachain_agent.tools.VideoGeneratorMinimaxAPI
+candidate_count: 1
+flf2v_supported: true
+max_reference_images: 9
+supported_durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+inference_params:
+  duration: 5
+  ratio: '16:9'
+  resolution: '768P'
+  watermark: false
+init_args:
+  model: MiniMax-H3
+  base_url: https://api.minimaxi.com
+  api_key_env: MINIMAX_API_KEY
+  api_timeout: 1800
+  poll_interval: 10.0
+  max_concurrent_requests: 2
+  max_retries: 10
+max_requests_per_minute: 120
+max_requests_per_day: 10000

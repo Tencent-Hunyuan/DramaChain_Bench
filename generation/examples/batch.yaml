@@ -1,0 +1,69 @@
+# DramaChain Agent batch pipeline config
+# Final tasks = LLM × Image × Video × Script cartesian product.
+#
+# CLI flags override these values.
+#
+#   dramachain-agent batch --batch-config examples/batch.yaml
+#   dramachain-agent batch --batch-config examples/batch.yaml --task-name "demo" --parallel 2
+
+task_name: "demo_batch"
+
+output_dir: ".working_dir/batch_runs"
+parallel: 1
+export: false
+# stop_after_stage: frames   # optional: llm_text / characters / frames / videos
+
+# Component YAML names under configs/components/{llm,image,video}/
+llm:
+  - gpt_5_5.yaml
+  # - claude_opus_4_8.yaml
+  # - gemini_3_1_pro.yaml
+  # - deepseek_v4_1_flash.yaml
+  # - qwen3_8_max.yaml
+  # - doubao_seed_2_0_pro.yaml
+  # - kimi_k2_6.yaml
+  # - glm_5_1.yaml
+
+image:
+  - nano_banana_2.yaml
+  # - nano_banana_pro.yaml
+  # - gpt_image_2.yaml
+  # - gpt_image_2_5_sunburst.yaml
+  # - seedream_5_pro.yaml
+
+video:
+  - veo_3_1.yaml
+  # - seedance_2_5.yaml
+  # - wan_3_0.yaml
+  # - minimax_h3.yaml
+
+# Generation paradigm: four switches, at most one takes effect. Precedence is
+# smartref > multiref > composite_grid > ff_lf_mode (a lower one is turned off when a higher one is on);
+# all four off = standard flow (first frame / first+last frame to video, 1-2 images per video call).
+#   composite_grid  strategy grid2v | keyframe2v: shot panels go to the video model as reference images
+#                   (grid2v 4 or 9, keyframe2v 2 to min(9, max_reference_images));
+#                   treated as enabled when this block is missing
+#   multiref        skip frames; character / scene / prop images are the reference images
+#   smartref        multiref plus a continuity frame taken from the previous shot's clip
+#   ff_lf_mode      standard flow without transition videos, so frames do not depend on the video model
+# The standard flow works with every video component listed above; grid2v would not
+# (at least 4 reference images per shot, veo_3_1 accepts 3).
+composite_grid:
+  enabled: false
+multiref:
+  enabled: false
+smartref:
+  enabled: false
+ff_lf_mode:
+  enabled: false
+
+script_dataset: examples/script_dataset.json
+script_ids:
+  - sample_001
+# script_sample: 1
+# script_seed: 42
+
+style: "写实电影风格"
+# language: spoken-line language. Empty = keep the script as written.
+language: ""
+requirement: ""

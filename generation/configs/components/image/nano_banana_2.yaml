@@ -1,0 +1,11 @@
+# Nano Banana 2 (Gemini 3.1 Flash Image) via the Gemini API
+# (https://ai.google.dev/gemini-api/docs/image-generation)
+class_path: dramachain_agent.tools.ImageGeneratorNanobananaGoogleAPI
+candidate_count: 1
+inference_params:
+  aspect_ratio: '16:9'
+init_args:
+  model: gemini-3.1-flash-image
+  api_key_env: GEMINI_API_KEY
+max_requests_per_minute: 60
+max_requests_per_day: 10000

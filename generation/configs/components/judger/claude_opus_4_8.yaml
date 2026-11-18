@@ -1,0 +1,15 @@
+# Claude Opus 4.8 as the AutoJudger VLM (frame-extract fallback; no native video)
+# (https://platform.claude.com/docs/en/models/opus-4-8/overview)
+init_args:
+  provider: anthropic
+  model: claude-opus-4-8
+  api_key_env: ANTHROPIC_API_KEY
+  supports_temperature: false
+  extra_body:
+    thinking:
+      type: adaptive
+  api_timeout: 900
+video_frame_fallback: true
+video_max_frames: 8
+max_requests_per_minute: 60
+max_requests_per_day: 10000

@@ -1,0 +1,41 @@
+# 短剧批量任务 · 时长感知分镜「分桶」默认配置
+#
+# 作用：短剧批量任务（web/routes/short_drama.py 全自动开跑）默认开启
+#   duration_aware_storyboard + adaptive_duration + duration_tiering 三个开关，
+# 并按本文件把所选视频模型分到不同「时长桶」：
+#     - 同一桶的视频模型 → 共享同一份 LLM 文本 + 角色肖像 + 分镜 + 首尾帧图，
+#       且分镜按该桶的 duration 统一规划「每镜最长单镜时长」；视频阶段各模型再按
+#       自己的 supported_durations 用 _clamp_duration 收敛。
+#     - 不同桶 → 各自独立跑一整套前置阶段。
+#
+# 匹配规则（见 web/series_runner.py::_resolve_duration_tier）：
+#   1) 先按各 tier 的显式 models 列表（文件名去扩展名，如 veo_3_1）精确匹配；
+#   2) 再按 max_supported_eq：模型 supported_durations 的最大可用秒数等于该值时命中
+#      （list 与 {mode: [...]} dict 两种写法都支持）。
+#   未命中任何 tier 的模型 → 回退按 max(supported_durations) 自动分桶（历史行为）。
+#
+# placeholder（可选）：全流程对比里该桶「分镜设计 + 帧图生成」阶段统一使用的占位视频
+#   模型（文件名去扩展名）。占位模型驱动分镜/帧只规划一遍后被该桶各真实视频模型复用，
+#   故应选「能力足以覆盖该桶、且支持 flf2v 以保留首尾帧」的模型。
+
+enabled: true
+
+tiers:
+  # —— 桶一：Veo 3.1（supported_durations 4/6/8）按 8s 规划 ——
+  - name: dur8
+    duration: 8
+    placeholder: veo_3_1
+    models:
+      - veo_3_1
+
+  # —— 桶二：最长 15s 的模型（MiniMax-H3）——
+  - name: dur15
+    duration: 15
+    placeholder: minimax_h3
+    max_supported_eq: 15
+
+  # —— 桶三：Seedance 2.5 / Wan 3.0（单段最长 30s）——
+  - name: dur30
+    duration: 30
+    placeholder: seedance_2_5
+    max_supported_eq: 30

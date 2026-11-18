@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dramachain"
+version = "0.1.0"
+description = "DramaChain Bench evaluation framework: agentic judge scoring for short-drama generation"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = [
+  "httpx>=0.27",
+  "requests",
+  "numpy",
+  "opencv-python-headless",
+  "Pillow",
+  "json_repair",
+  "aiosqlite",
+]
+
+[project.optional-dependencies]
+perception = [
+  "torch", "torchvision", "timm", "dreamsim", "insightface",
+  "torchreid", "gdown", "hydra-core", "iopath", "onnxruntime", "open_clip_torch", "librosa",
+  "soundfile", "PyYAML", "scikit-video", "python-speech-features", "decord", "webrtcvad-wheels",
+  "imagehash", "rapidocr-onnxruntime", "faster-whisper", "scipy", "scikit-image",
+]
+dev = ["pytest"]
+
+[project.scripts]
+dramachain = "dramachain.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dramachain*"]
+
+[tool.setuptools.package-data]
+dramachain = ["agents/models/*.sh", "agents/models/*.md"]

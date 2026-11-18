@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[oc]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.coverage
+.ruff_cache/
+.mypy_cache/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Exported samples and evaluation results (Quickstart writes here)
+outputs/
+
+# generation/: run outputs and logs
+.working_dir*/
+logs/
+*.log
+
+# evaluation/: run outputs, demo media, downloaded models
+runs/
+evaluation/examples/media/
+evaluation/dramachain/agents/models/*/
+.infer_models/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

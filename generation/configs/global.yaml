@@ -1,0 +1,20 @@
+# Global settings. No credentials belong in this file.
+storage:
+  # none: reference images are sent inline as base64 (default, works with all bundled generators)
+  # s3:   any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO and other S3-compatible services)
+  #       credentials come from the standard AWS environment variables / credential chain
+  backend: none            # env DRAMACHAIN_AGENT_STORAGE_BACKEND
+  s3:
+    bucket: ""             # env S3_BUCKET
+    region: ""             # env S3_REGION
+    endpoint_url: ""       # env S3_ENDPOINT_URL (leave empty for AWS S3)
+    public_url_base: ""    # env S3_PUBLIC_URL_BASE, e.g. https://my-bucket.example.com/
+    key_prefix: "dramachain-agent/"  # env S3_KEY_PREFIX
+  upload_dirs:
+    video_ref_image: "ref_images/"
+    llm_agent_image: "llm_images/"
+    judger_image: "judger/images/"
+    judger_video: "judger/videos/"
+    judger_frame: "judger/frames/"
+    export_report_base: "reports/"
+    script_ref_image: "script_ref_images/"

@@ -1,0 +1,19 @@
+# GPT Image 2.5 (Sunburst) via the OpenAI Images API
+# (https://developers.openai.com/api/docs/guides/image-generation)
+class_path: dramachain_agent.tools.ImageGeneratorOpenAIAPI
+candidate_count: 1
+inference_params:
+  size: 1536x1024
+  quality: high
+  output_format: png
+  moderation: low
+init_args:
+  model: gpt-image-2.5-sunburst
+  base_url: https://api.openai.com/v1
+  api_key_env: OPENAI_API_KEY
+  max_ref_images: 16
+  api_timeout: 900
+  max_concurrent_requests: 4
+  max_retries: 10
+max_requests_per_minute: 60
+max_requests_per_day: 10000

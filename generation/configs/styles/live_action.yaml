@@ -1,0 +1,37 @@
+# 风格预设：真人（写实/实拍向）
+# allow_photoreal=true 会移除视频/宫格阶段的"禁止写实和 3D"约束，
+# 并让宫格合成图使用写实电影质感 header。
+
+id: live_action
+name: "真人"
+description: "写实真人短剧，电影级光影与真实人物质感。"
+
+# 注入 <VISUAL_STYLE> 的视觉风格文本
+style_text: "写实，真人风格，电影级光影，真实人物质感，实拍质感"
+
+# 注入 <USER_REQUIREMENT> 的叙事/节奏要求模板（用户可在此基础上覆盖）
+requirement: "整体要有网剧的快节奏感和爽感，镜头语言贴近真人短剧，避免任何动漫化/卡通化的画面描述"
+
+# 是否允许写实/真人/3D 画面。true → 不注入反写实约束。
+allow_photoreal: true
+
+# 命中本预设的关键词（出现在 style 文本中任一即视为本预设）。
+match_keywords:
+  - "真人"
+  - "写实"
+  - "实拍"
+  - "photoreal"
+  - "photorealistic"
+  - "realistic"
+  - "live-action"
+  - "live action"
+  - "真实"
+
+# 推荐 / 不推荐的视频组件。
+# 真人写实优先推荐 Veo / MiniMax / Wan（均支持实拍向图生视频）。
+# 切到本预设时，前端会按 recommended_video 补选高级模型，避免「生成范式」选择框消失。
+recommended_video:
+  - "veo_3_1.yaml"
+  - "minimax_h3.yaml"
+  - "wan_3_0.yaml"
+discouraged_video: []

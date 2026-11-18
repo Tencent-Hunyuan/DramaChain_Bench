@@ -1,0 +1,15 @@
+# Claude Opus 4.8 via the Anthropic API
+# (https://platform.claude.com/docs/en/models/opus-4-8/overview)
+# Temperature / top_p / top_k are rejected on this model.
+class_path: dramachain_agent.tools.LLMVLMGenerator
+init_args:
+  provider: anthropic
+  model: claude-opus-4-8
+  api_key_env: ANTHROPIC_API_KEY
+  supports_temperature: false
+  extra_body:
+    thinking:
+      type: adaptive
+  api_timeout: 1800
+max_requests_per_minute: 60
+max_requests_per_day: 10000

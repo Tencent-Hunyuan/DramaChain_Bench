@@ -1,0 +1,23 @@
+# Seedance 2.5 via Volcengine Ark (https://www.volcengine.com/docs/82379/1520757)
+# base_url is the host only (no /api/v3); the client appends /api/v3/contents/generations/tasks.
+class_path: dramachain_agent.tools.VideoGeneratorSeedanceArkAPI
+candidate_count: 1
+max_reference_images: 30
+supported_durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+inference_params:
+  duration: 10
+  ratio: '16:9'
+  resolution: '720p'
+  generate_audio: true
+  watermark: false
+  output_format: 'mp4'
+init_args:
+  model: doubao-seedance-2-5-260628
+  base_url: https://ark.cn-beijing.volces.com
+  api_key_env: ARK_API_KEY
+  api_timeout: 3600
+  poll_interval: 15.0
+  max_concurrent_requests: 4
+  max_retries: 10
+max_requests_per_minute: 120
+max_requests_per_day: 10000

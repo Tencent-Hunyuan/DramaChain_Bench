@@ -1,0 +1,32 @@
+# 风格预设：漫剧（动漫/二次元向）
+# 这是框架的历史默认风格。allow_photoreal=false 会让视频/宫格阶段
+# 继续注入"禁止写实和 3D"约束，保持与既有行为完全一致。
+
+id: manju
+name: "漫剧"
+description: "动漫/二次元番剧风格，竖屏短剧节奏。框架历史默认风格。"
+
+# 注入 <VISUAL_STYLE> 的视觉风格文本
+style_text: "动漫风格"
+
+# 注入 <USER_REQUIREMENT> 的叙事/节奏要求模板（用户可在此基础上覆盖）
+requirement: "整体要有网剧的快节奏感和爽感，每个shot视频内可以多个短镜头/视角去进行快节奏呈现，尽量不要出现长镜头与全景镜头"
+
+# 是否允许写实/真人/3D 画面。false → 视频与宫格 prompt 注入反写实约束。
+allow_photoreal: false
+
+# 命中本预设的关键词（出现在 style 文本中任一即视为本预设）。
+match_keywords:
+  - "漫剧"
+  - "动漫"
+  - "二次元"
+  - "卡通"
+  - "番剧"
+  - "anime"
+  - "cartoon"
+  - "manga"
+  - "comic"
+
+# 推荐 / 不推荐的视频组件（仅作 UI 提示，不强制）
+recommended_video: []
+discouraged_video: []

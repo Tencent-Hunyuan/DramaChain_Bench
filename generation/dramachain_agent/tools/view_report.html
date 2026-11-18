@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DramaChain Agent Report Viewer</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f0f0f;color:#e0e0e0;line-height:1.6}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+h1{font-size:1.8rem;margin-bottom:8px}
+h2{font-size:1.3rem;margin:32px 0 16px;padding-bottom:8px;border-bottom:1px solid #333}
+h3{font-size:1.1rem;margin:16px 0 8px;color:#aaa}
+.load-area{text-align:center;padding:80px 20px;border:2px dashed #444;border-radius:12px;margin:40px 0}
+.load-area input{display:none}
+.load-area label,.load-area button{display:inline-block;padding:12px 28px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:1rem;margin:8px}
+.load-area label:hover,.load-area button:hover{background:#1d4ed8}
+.meta-grid{display:grid;grid-template-columns:140px 1fr;gap:4px 16px;margin:12px 0;font-size:.9rem}
+.meta-grid .label{color:#888;text-align:right}
+.meta-grid .value{white-space:pre-wrap;word-break:break-all}
+.script-text{background:#1a1a1a;padding:12px;border-radius:8px;font-size:.85rem;max-height:200px;overflow-y:auto;white-space:pre-wrap;margin:8px 0}
+.char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.char-card{background:#1a1a1a;border-radius:10px;padding:16px;border:1px solid #282828}
+.char-card .name{font-size:1.1rem;font-weight:600;margin-bottom:4px}
+.char-card .features{font-size:.8rem;color:#999;margin-bottom:12px}
+.portrait-row{display:flex;gap:8px}
+.portrait-col{flex:1;text-align:center}
+.portrait-col img{width:100%;border-radius:6px;cursor:pointer;transition:transform .15s}
+.portrait-col img:hover{transform:scale(1.03)}
+.portrait-col .view-label{font-size:.75rem;color:#777;margin-top:4px}
+.cam-tree{background:#1a1a1a;padding:16px;border-radius:10px;font-size:.85rem}
+.cam-node{margin-left:24px;padding:4px 0;border-left:2px solid #333;padding-left:12px}
+.cam-node.root{margin-left:0;border-left:none;padding-left:0}
+.cam-label{font-weight:600;color:#60a5fa}
+.shot-card{background:#1a1a1a;border-radius:10px;padding:20px;margin-bottom:16px;border:1px solid #282828}
+.shot-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.shot-badge{background:#2563eb;color:#fff;padding:2px 10px;border-radius:12px;font-size:.8rem;font-weight:600}
+.shot-desc{font-size:.85rem;color:#bbb;margin-bottom:12px}
+.frame-video-row{display:grid;grid-template-columns:1fr 1fr 2fr;gap:12px;align-items:start}
+.frame-col{text-align:center}
+.frame-col img{width:100%;border-radius:6px;cursor:pointer}
+.frame-col .frame-label{font-size:.75rem;color:#777;margin-bottom:4px}
+.video-col video{width:100%;border-radius:6px;background:#000}
+.candidates-row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.candidates-row img{width:60px;height:60px;object-fit:cover;border-radius:4px;cursor:pointer;border:2px solid transparent;transition:border-color .15s}
+.candidates-row img:hover{border-color:#2563eb}
+.candidates-row video{width:80px;height:60px;object-fit:cover;border-radius:4px;cursor:pointer;border:2px solid transparent}
+.candidates-row video:hover{border-color:#2563eb}
+.final-section{text-align:center;margin:32px 0}
+.final-section video{max-width:100%;max-height:500px;border-radius:10px;background:#000}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;justify-content:center;align-items:center}
+.modal-overlay.active{display:flex}
+.modal-content{max-width:90vw;max-height:90vh;border-radius:8px}
+.modal-content img,.modal-content video{max-width:90vw;max-height:90vh;border-radius:8px}
+.modal-overlay .close-btn{position:absolute;top:20px;right:30px;color:#fff;font-size:2rem;cursor:pointer}
+.error-list{background:#2a1515;border:1px solid #4a2020;border-radius:8px;padding:12px;font-size:.8rem;color:#f87171}
+@media(max-width:768px){
+  .frame-video-row{grid-template-columns:1fr}
+  .char-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <h1>DramaChain Agent Report Viewer</h1>
+  <div class="load-area" id="loadArea">
+    <p style="color:#888;margin-bottom:16px">加载 final_report.json 查看生成报告</p>
+    <label for="fileInput">选择本地 JSON 文件</label>
+    <input type="file" id="fileInput" accept=".json">
+    <div style="margin:16px 0;color:#666">— 或 —</div>
+    <input id="urlInput" type="text" placeholder="输入 JSON 的 URL 地址" style="width:60%;padding:10px;border-radius:6px;border:1px solid #444;background:#1a1a1a;color:#e0e0e0;font-size:.9rem">
+    <button onclick="loadFromUrl()">加载</button>
+  </div>
+  <div id="report" style="display:none"></div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="closeModal()">
+  <span class="close-btn">&times;</span>
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+let reportData = null;
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { renderReport(JSON.parse(ev.target.result)); };
+  reader.readAsText(file);
+});
+
+function loadFromUrl() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+  fetch(url).then(r => r.json()).then(renderReport).catch(e => alert('加载失败: ' + e));
+}
+
+function openModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modal').classList.add('active');
+}
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function renderReport(data) {
+  reportData = data;
+  document.getElementById('loadArea').style.display = 'none';
+  const root = document.getElementById('report');
+  root.style.display = 'block';
+  root.innerHTML = '';
+
+  root.innerHTML += renderMeta(data.meta);
+  root.innerHTML += renderCharacters(data.characters);
+  root.innerHTML += renderCameraTree(data.camera_tree);
+  root.innerHTML += renderShots(data.shots, data.storyboard);
+  root.innerHTML += renderFinalVideo(data.final_video);
+  if (data.errors && data.errors.length > 0) {
+    root.innerHTML += '<h2>上传错误</h2><div class="error-list">' + data.errors.map(e => '<div>' + esc(e) + '</div>').join('') + '</div>';
+  }
+}
+
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function renderMeta(m) {
+  if (!m) return '';
+  return `<h2>任务信息</h2>
+  <div class="meta-grid">
+    <div class="label">Task ID</div><div class="value">${esc(m.task_id)}</div>
+    <div class="label">生成时间</div><div class="value">${esc(m.generated_at)}</div>
+    <div class="label">风格</div><div class="value">${esc(m.style)}</div>
+    <div class="label">用户需求</div><div class="value">${esc(m.user_requirement)}</div>
+  </div>
+  <h3>原始脚本</h3>
+  <div class="script-text">${esc(m.script)}</div>`;
+}
+
+function renderCharacters(chars) {
+  if (!chars || !chars.length) return '';
+  let html = '<h2>角色</h2><div class="char-grid">';
+  for (const c of chars) {
+    let portraits = '';
+    for (const v of ['front','side','back']) {
+      const p = c.portraits && c.portraits[v];
+      const url = p && p.cos_url;
+      const cands = p && p.candidates && p.candidates.length > 0
+        ? '<div class="candidates-row">' + p.candidates.map(u => `<img src="${u}" onclick="event.stopPropagation();openModal('<img src=\\'${u}\\'>')">`).join('') + '</div>' : '';
+      portraits += `<div class="portrait-col">
+        <div class="view-label">${v}</div>
+        ${url ? `<img src="${url}" onclick="openModal('<img src=\\'${url}\\'>')">` : '<div style="height:120px;background:#222;border-radius:6px"></div>'}
+        ${cands}
+      </div>`;
+    }
+    html += `<div class="char-card">
+      <div class="name">${esc(c.name)}${c.is_visible ? '' : ' <span style="color:#666;font-size:.8rem">(不可见)</span>'}</div>
+      <div class="features">${esc(c.static_features || '')} ${esc(c.dynamic_features || '')}</div>
+      <div class="portrait-row">${portraits}</div>
+    </div>`;
+  }
+  return html + '</div>';
+}
+
+function renderCameraTree(tree) {
+  if (!tree || !tree.length) return '';
+  const byIdx = {};
+  tree.forEach(c => byIdx[c.idx] = c);
+  const roots = tree.filter(c => c.parent_cam_idx == null);
+  function renderNode(cam, depth) {
+    const children = tree.filter(c => c.parent_cam_idx === cam.idx);
+    const cls = depth === 0 ? 'cam-node root' : 'cam-node';
+    let html = `<div class="${cls}">
+      <span class="cam-label">Camera ${cam.idx}</span> — Shots [${cam.active_shot_idxs.join(', ')}]
+      ${cam.reason ? `<div style="font-size:.8rem;color:#888;margin-top:2px">${esc(cam.reason)}</div>` : ''}
+      ${children.map(c => renderNode(c, depth+1)).join('')}
+    </div>`;
+    return html;
+  }
+  return '<h2>摄像机树</h2><div class="cam-tree">' + roots.map(r => renderNode(r, 0)).join('') + '</div>';
+}
+
+function renderShots(shots, storyboard) {
+  if (!shots || !shots.length) return '';
+  let html = '<h2>分镜时间线</h2>';
+  for (const shot of shots) {
+    const sb = storyboard && storyboard[shot.idx];
+    const desc = shot.shot_description;
+    const ff = shot.first_frame || {};
+    const lf = shot.last_frame || {};
+    const vid = shot.video || {};
+
+    const ffCands = ff.candidates && ff.candidates.length > 0
+      ? '<div class="candidates-row">' + ff.candidates.map(u => `<img src="${u}" onclick="event.stopPropagation();openModal('<img src=\\'${u}\\'>')">`).join('') + '</div>' : '';
+    const lfCands = lf.candidates && lf.candidates.length > 0
+      ? '<div class="candidates-row">' + lf.candidates.map(u => `<img src="${u}" onclick="event.stopPropagation();openModal('<img src=\\'${u}\\'>')">`).join('') + '</div>' : '';
+    const vidCands = vid.candidates && vid.candidates.length > 0
+      ? '<div class="candidates-row">' + vid.candidates.map(u => `<video src="${u}" muted onclick="event.stopPropagation();openModal('<video src=\\'${u}\\' controls autoplay style=\\'max-width:90vw;max-height:90vh\\'>')"></video>`).join('') + '</div>' : '';
+
+    html += `<div class="shot-card">
+      <div class="shot-header">
+        <span class="shot-badge">Shot ${shot.idx}</span>
+        ${desc ? `<span style="font-size:.8rem;color:#888">Camera ${desc.cam_idx}</span>` : ''}
+      </div>
+      ${sb ? `<div class="shot-desc"><strong>视觉:</strong> ${esc(sb.visual_desc)}</div>` : ''}
+      ${sb ? `<div class="shot-desc"><strong>音频:</strong> ${esc(sb.audio_desc)}</div>` : ''}
+      ${desc && desc.motion_desc ? `<div class="shot-desc"><strong>运动:</strong> ${esc(desc.motion_desc)}</div>` : ''}
+      ${vid && vid.actual_prompt ? `<div class="shot-desc"><strong>实际视频 Prompt:</strong><pre style="margin:8px 0 0;padding:10px;border-radius:8px;background:#111827;color:#e5e7eb;white-space:pre-wrap;font-size:.85rem">${esc(vid.actual_prompt)}</pre></div>` : ''}
+      <div class="frame-video-row">
+        <div class="frame-col">
+          <div class="frame-label">首帧</div>
+          ${ff.cos_url ? `<img src="${ff.cos_url}" onclick="openModal('<img src=\\'${ff.cos_url}\\'>')">` : ''}
+          ${ffCands}
+        </div>
+        <div class="frame-col">
+          <div class="frame-label">尾帧</div>
+          ${lf.cos_url ? `<img src="${lf.cos_url}" onclick="openModal('<img src=\\'${lf.cos_url}\\'>')">` : ''}
+          ${lfCands}
+        </div>
+        <div class="video-col">
+          ${vid.cos_url ? `<video src="${vid.cos_url}" controls></video>` : ''}
+          ${vidCands}
+        </div>
+      </div>
+      ${shot.transition_video_cos_url ? `<div style="margin-top:8px;font-size:.8rem;color:#666">转场视频: <a href="${shot.transition_video_cos_url}" target="_blank" style="color:#60a5fa">查看</a></div>` : ''}
+    </div>`;
+  }
+  return html;
+}
+
+function renderFinalVideo(fv) {
+  if (!fv || !fv.cos_url) return '';
+  return `<h2>最终视频</h2>
+  <div class="final-section">
+    <video src="${fv.cos_url}" controls></video>
+  </div>`;
+}
+
+// Auto-load from URL param
+const params = new URLSearchParams(window.location.search);
+const jsonUrl = params.get('json');
+if (jsonUrl) {
+  document.getElementById('urlInput').value = jsonUrl;
+  loadFromUrl();
+}
+</script>
+</body>
+</html>

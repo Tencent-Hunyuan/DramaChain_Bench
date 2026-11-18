@@ -1,0 +1,24 @@
+-r requirements.txt
+torch
+torchvision
+timm
+dreamsim
+insightface
+torchreid
+gdown
+hydra-core
+iopath
+onnxruntime
+open_clip_torch
+librosa
+soundfile
+PyYAML
+scikit-video
+python-speech-features
+decord
+webrtcvad-wheels
+imagehash
+rapidocr-onnxruntime
+faster-whisper
+scipy
+scikit-image

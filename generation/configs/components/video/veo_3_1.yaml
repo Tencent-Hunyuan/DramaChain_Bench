@@ -1,0 +1,17 @@
+# Veo 3.1 via the Gemini API (https://ai.google.dev/gemini-api/docs/veo)
+# Audio is always generated. Reference-image (refimg2v), 1080p and 4k videos are 8 s long.
+class_path: dramachain_agent.tools.VideoGeneratorVeoGoogleAPI
+candidate_count: 1
+max_reference_images: 3
+supported_durations: [4, 6, 8]
+inference_params:
+  duration_seconds: 4
+  aspect_ratio: '16:9'
+  resolution: '720p'
+init_args:
+  model: veo-3.1-generate-preview
+  api_key_env: GEMINI_API_KEY
+  poll_interval: 10.0
+  api_timeout: 1800
+max_requests_per_minute: 10
+max_requests_per_day: 10000

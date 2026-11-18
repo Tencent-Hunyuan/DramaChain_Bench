@@ -1,0 +1,13 @@
+# Doubao Seed 2.0 Pro via Volcengine Ark (OpenAI-compatible chat)
+# (https://www.volcengine.com/docs/82379)
+class_path: dramachain_agent.tools.LLMVLMGenerator
+init_args:
+  provider: openai
+  model: doubao-seed-2-0-pro-260215
+  base_url: https://ark.cn-beijing.volces.com/api/v3
+  api_key_env: ARK_API_KEY
+  extra_body:
+    reasoning_effort: high
+  api_timeout: 1800
+max_requests_per_minute: 60
+max_requests_per_day: 10000

@@ -1,0 +1,10 @@
+# Gemini 3.1 Pro Preview via the Gemini API
+# (https://ai.google.dev/gemini-api/docs/models)
+class_path: dramachain_agent.tools.LLMVLMGenerator
+init_args:
+  provider: gemini
+  model: gemini-3.1-pro-preview
+  api_key_env: GEMINI_API_KEY
+  api_timeout: 1800
+max_requests_per_minute: 60
+max_requests_per_day: 10000

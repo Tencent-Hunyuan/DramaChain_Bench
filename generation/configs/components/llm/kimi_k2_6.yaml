@@ -1,0 +1,15 @@
+# Kimi K2.6 via the Moonshot API (OpenAI-compatible)
+# (https://platform.kimi.ai/docs/api/chat)
+# International endpoint: set base_url to https://api.moonshot.ai/v1
+class_path: dramachain_agent.tools.LLMVLMGenerator
+init_args:
+  provider: openai
+  model: kimi-k2.6
+  base_url: https://api.moonshot.cn/v1
+  api_key_env: MOONSHOT_API_KEY
+  extra_body:
+    thinking:
+      type: enabled
+  api_timeout: 1800
+max_requests_per_minute: 60
+max_requests_per_day: 10000
